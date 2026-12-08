@@ -5,7 +5,9 @@
 //       up to the top (Easy 5 steps, Medium 7, Hard 8), never two steps closer;
 //   T3  crossing time (seconds for the ball to cross the play area, measured from
 //       real frames) at the start and at the top: Easy 1.5 -> 1.15, Medium 1.4 -> 0.9,
-//       Hard 1.1 -> 0.7, the same on iPhone and iPad sizes; every step is +4% to +8%;
+//       Hard 1.294 (GENTLER JUPITER START: 1.1 / .85) -> 0.7, the same on iPhone and iPad sizes;
+//       every step is +4% to +8%, except Hard's first 4 (about +10.2% each, back on its normal
+//       curve at step 4);
 //   T4  every step is announced first: SPEED UP 3-2-1 in the LEVEL box and the HUD
 //       strip (a level-up that brings the level-2 step counts SPEED UP 5-4-3-2-1);
 //       one countdown at a time with the level-up and FLUX countdowns;
@@ -46,7 +48,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GAME_HTML = fs.readFileSync(path.join(__dirname, 'FLUX-Sparta', 'public', 'play', 'index.html'), 'utf8');
 const scriptsOf = (h) => [...h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const WANT = { easy: { start: 1.5, top: 1.15, every: 40, steps: 5 }, medium: { start: 1.4, top: 0.9, every: 30, steps: 7 }, hard: { start: 1.1, top: 0.7, every: 22, steps: 8 } };
+const WANT = { easy: { start: 1.5, top: 1.15, every: 40, steps: 5 }, medium: { start: 1.4, top: 0.9, every: 30, steps: 7 }, hard: { start: 1.1 / 0.85, top: 0.7, every: 22, steps: 8 } };   // GENTLER JUPITER START: Hard starts 15% slower
 const DIFFS = ['easy', 'medium', 'hard'];
 
 function suite(gameHtml, quiet = false, only = '') {
@@ -119,12 +121,13 @@ function suite(gameHtml, quiet = false, only = '') {
         const c0 = measured(b); b.run('speedStep=speedShown=speedCurve().steps;'); const cT = measured(b);
         if (Math.abs(c0 - W0.start) > W0.start * 0.02 || Math.abs(cT - W0.top) > W0.top * 0.02) bad.push(d + ' ' + w + 'x' + h + ': ' + c0.toFixed(3) + ' -> ' + cT.toFixed(3));
       }
-      ck('T3 crossing time (measured in real frames) at the start and the top: Easy 1.5 -> 1.15 s, Medium 1.4 -> 0.9 s, Hard 1.1 -> 0.7 s, on iPhone, iPad and iPad mini sizes', bad.length === 0, bad.join(' | '));
+      ck('T3 crossing time (measured in real frames) at the start and the top: Easy 1.5 -> 1.15 s, Medium 1.4 -> 0.9 s, Hard 1.294 -> 0.7 s, on iPhone, iPad and iPad mini sizes', bad.length === 0, bad.join(' | '));
       const steps = []; let stepOk = true;
       for (const d of DIFFS) { const b = bootGame(d); const n = b.run('lastStep()'); const r = [];
-        for (let k = 0; k < n; k++) { const q = b.run('crossingTimeAt(' + k + ')/crossingTimeAt(' + (k + 1) + ')'); r.push(q); if (q < 1.04 - 1e-9 || q > 1.08 + 1e-9) stepOk = false; }
+        for (let k = 0; k < n; k++) { const q = b.run('crossingTimeAt(' + k + ')/crossingTimeAt(' + (k + 1) + ')'); r.push(q); const easeIn = d === 'hard' && k < 4;   // GENTLER JUPITER START: (1.294 / 0.877)^(1/4) = +10.2% each
+          if (easeIn ? (q < 1.100 || q > 1.104) : (q < 1.04 - 1e-9 || q > 1.08 + 1e-9)) stepOk = false; }
         steps.push(d + ' +' + r.map((q) => ((q - 1) * 100).toFixed(1)).join('/+') + '%'); }
-      ck('T3 every step raises the speed by 4% to 8% (Easy\'s overtime steps too)', stepOk, steps.join(' | ')); }
+      ck('T3 every step raises the speed by 4% to 8% (Easy\'s overtime steps too); Hard\'s first 4 by about 10.2% (gentler start)', stepOk, steps.join(' | ')); }
     /* T5 + T6 never above the top; FLUX */
     if (on('T5', 'T6')) { const bad = [];
       for (const d of DIFFS) { const b = bootGame(d);

@@ -2080,6 +2080,11 @@ const SPEED_CURVE={
   medium:{start:1.4,top:.9, every:30,steps:7,kick:1.025,kickCap:1.08,fluxBurst:1},
   hard:  {start:1.1,top:.7, every:22,steps:8,kick:0,    kickCap:0,   fluxBurst:1.15}
 };
+/* GENTLER JUPITER START (owner, tester feedback): Jupiter (Hard) starts 15% slower
+   (crossing 1.1 s / .85 = 1.294 s) and eases back in equal steps (~10% each) to its
+   normal curve at the 4th SPEED UP (step 4, 0.877 s); from step 4 on it is exactly the
+   curve above. Easy and Medium have no `ease`, so they are untouched. */
+SPEED_CURVE.hard.ease={slow:.85,until:4};
 const SPEED_COUNTDOWN_S=3, SPEED_RAMP_S=1, SPEED_STEP_LEVEL=2, FLUX_BURST_S=3;   // FLUX burst (Hard): the first 3 s of FLUX MODE
 const LOST_BALL_HOLD_S=8, FIELD_HOLD_S=10, RECOVER_S=5, RECOVER_SLOW=.1, FIELD_ORB_SLOW=.03;
 const STAR_LEVEL=3, GROWING_LEVEL=4, SPAWN_MORE_LEVEL=6;   // SKILL LADDER: 5th colour (star) and FLUX MODE at 3, growing orbs at 4, hint ring from 5
@@ -2091,6 +2096,7 @@ function speedCurve(){ return SPEED_CURVE[difficulty]||SPEED_CURVE.medium; }
 function playAreaHeight(){ return Math.max(200,paddle.y-maxHudBottom()); }
 function lastStep(){ const c=speedCurve(); return c.steps+(c.overSteps||0); }
 function crossingTimeAt(step){ const c=speedCurve(); step=Math.max(0,Math.min(lastStep(),step));
+  if(c.ease && step<c.ease.until){ const s0=c.start/c.ease.slow, e=c.start*Math.pow(c.top/c.start,c.ease.until/c.steps); return s0*Math.pow(e/s0,step/c.ease.until); }   // GENTLER JUPITER START
   if(step<=c.steps) return c.start*Math.pow(c.top/c.start,step/c.steps);
   return c.top*Math.pow(c.overTop/c.top,(step-c.steps)/c.overSteps); }   // EASY OVERTIME: past the normal top
 function crossingSpeed(sec){ return playAreaHeight()/sec/60; }   // px per frame: the ball moves by v*dt*60
