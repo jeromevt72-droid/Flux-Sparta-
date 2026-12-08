@@ -34,7 +34,7 @@ const P = (n) => 'aaaaaaaa-bbbb-4ccc-8ddd-' + String(n).padStart(12, '0');
 const tick = () => new Promise((r) => setTimeout(r, 2));
 /* GP: frame trace of main's game (origin/main before this change): 3 difficulties x 2 seeds x 2400 frames.
    Recompute only for an intended gameplay change. */
-const GAMEPLAY_TRACE = 'a10f5daa3edb0f02a0c4e0a5';
+const GAMEPLAY_TRACE = 'd8bc23d00f6078321821e2a1';   // GENTLER JUPITER START (owner-approved): Hard's first 4 speed steps are slower; the Easy and Medium traces are unchanged (was a10f5daa3edb0f02a0c4e0a5)
 /* GP: the gameplay constants and functions, byte for byte as on main (difficulty table, level thresholds and
    multipliers, weights, speed curve, skins + orb palette, orb gap/outline, points cap, countdowns, launcher,
    physics update, misses/lives, launch speed, audio + haptics). Hash of their source text on origin/main. */
