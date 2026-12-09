@@ -757,6 +757,13 @@ function playLevelForScore(sc,d){ return Math.min(LEVEL_PLAY_MAX,levelForScore(s
    one-time "Season 1" message (fluxSeasonNotice, see fluxSeasonToast). Every
    upload says season:FLUX_SEASON; the server refuses one without it. */
 const FLUX_SEASON=1;
+/* SAFE PREVIEW (owner): a Cloudflare preview of a branch (an address like
+   <version>-flux-sparta-3.<account>.workers.dev) runs this page against the LIVE
+   leaderboard and stats. There, nothing is uploaded: no score, no run stats. The
+   game plays normally and the game-over status line says so. fluxsparta.com, the
+   old flux-sparta-3 workers.dev address and the Play app (fluxsparta.com) are
+   untouched. worker.js refuses uploads from these addresses too. */
+const FLUX_PREVIEW=(function(){ try{ const h=String(location.hostname||'').toLowerCase(); return /\.workers\.dev$/.test(h) && h.split('.')[0]!=='flux-sparta-3'; }catch(e){ return false; } })();
 (function startSeasonOnDevice(){
   try{
     if((+localStorage.getItem('fluxSeason')||0)>=FLUX_SEASON) return;
@@ -2080,6 +2087,11 @@ const SPEED_CURVE={
   medium:{start:1.4,top:.9, every:30,steps:7,kick:1.025,kickCap:1.08,fluxBurst:1},
   hard:  {start:1.1,top:.7, every:22,steps:8,kick:0,    kickCap:0,   fluxBurst:1.15}
 };
+/* GENTLER JUPITER START (owner, tester feedback): Jupiter (Hard) starts 15% slower
+   (crossing 1.1 s / .85 = 1.294 s) and eases back in equal steps (~10% each) to its
+   normal curve at the 4th SPEED UP (step 4, 0.877 s); from step 4 on it is exactly the
+   curve above. Easy and Medium have no `ease`, so they are untouched. */
+SPEED_CURVE.hard.ease={slow:.85,until:4};
 const SPEED_COUNTDOWN_S=3, SPEED_RAMP_S=1, SPEED_STEP_LEVEL=2, FLUX_BURST_S=3;   // FLUX burst (Hard): the first 3 s of FLUX MODE
 const LOST_BALL_HOLD_S=8, FIELD_HOLD_S=10, RECOVER_S=5, RECOVER_SLOW=.1, FIELD_ORB_SLOW=.03;
 const STAR_LEVEL=3, GROWING_LEVEL=4, SPAWN_MORE_LEVEL=6;   // SKILL LADDER: 5th colour (star) and FLUX MODE at 3, growing orbs at 4, hint ring from 5
@@ -2091,6 +2103,7 @@ function speedCurve(){ return SPEED_CURVE[difficulty]||SPEED_CURVE.medium; }
 function playAreaHeight(){ return Math.max(200,paddle.y-maxHudBottom()); }
 function lastStep(){ const c=speedCurve(); return c.steps+(c.overSteps||0); }
 function crossingTimeAt(step){ const c=speedCurve(); step=Math.max(0,Math.min(lastStep(),step));
+  if(c.ease && step<c.ease.until){ const s0=c.start/c.ease.slow, e=c.start*Math.pow(c.top/c.start,c.ease.until/c.steps); return s0*Math.pow(e/s0,step/c.ease.until); }   // GENTLER JUPITER START
   if(step<=c.steps) return c.start*Math.pow(c.top/c.start,step/c.steps);
   return c.top*Math.pow(c.overTop/c.top,(step-c.steps)/c.overSteps); }   // EASY OVERTIME: past the normal top
 function crossingSpeed(sec){ return playAreaHeight()/sec/60; }   // px per frame: the ball moves by v*dt*60
@@ -3136,7 +3149,7 @@ function fluxMergeStats(item, stats){
   item.stats={ src:stats.src || (item.stats && item.stats.src), events:prev.concat(stats.events).slice(-40), tz:stats.tz!==undefined ? stats.tz : (item.stats && item.stats.tz) };
 }
 function enqueueSubmission(item){
-  if(!item) return;
+  if(!item || FLUX_PREVIEW) return;   // Safe preview: nothing is queued on a preview address
   const q=loadQueue();
   const same=function(x){ return x.playerId===item.playerId && x.difficulty===item.difficulty; };
   const existing=q.find(same);
@@ -3200,6 +3213,7 @@ function scheduleFlush(ms){
   _retryTimer=setTimeout(function(){ _retryTimer=null; flushSubmitQueue(); }, ms);
 }
 function flushSubmitQueue(){
+  if(FLUX_PREVIEW){ updateUploadStatus(); return Promise.resolve(); }   // Safe preview: nothing is sent from a preview address
   // One processor at a time. A request that arrives WHILE it runs (e.g. a run
   // ends during a background retry) sets _flushAgain, so the processor takes
   // one more pass instead of leaving the new score waiting for the next timer.
@@ -3312,6 +3326,7 @@ function updateUploadStatus(){
       else if(lastUploadResult && lastUploadResult.public===true && Number.isFinite(lastUploadResult.rank) && lastUploadResult.rank>0)
         t='GLOBAL RANK #'+lastUploadResult.rank+' ('+String(lastUploadResult.difficulty||difficulty).toUpperCase()+')';
       el.textContent=typeof fluxCgStatus==='function' ? fluxCgStatus(t) : t;   // EVERY RUN COUNTS: + given in all (ON only)
+      if(FLUX_PREVIEW) el.textContent='TEST COPY · SCORES NOT SAVED';   // SAFE PREVIEW: on the menu, so it is clear before a run
     }
     const tagEl=document.getElementById('profileTag');
     if(tagEl){
@@ -5528,6 +5543,7 @@ function fluxStatsTake(){
 }
 function fluxStatsFlush(){
   try{
+    if(FLUX_PREVIEW){ fluxStatsQueue=[]; return; }   // SAFE PREVIEW: no stats from a preview address
     if(typeof fluxNetHeld==='function' && fluxNetHeld() && fluxStatsQueue.length) return;   // kept for the next upload
     if(!fluxStatsQueue.length || !navigator.sendBeacon) { fluxStatsQueue=[]; return; }
     const body=JSON.stringify({pid:playerId,country:country,src:fluxStatsSrc(),bid:fluxRandomId(),events:fluxStatsEvents(),tz:fluxTz()});   // bid: the server counts a batch once

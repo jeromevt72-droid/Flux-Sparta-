@@ -12,13 +12,14 @@
 //      ball and orbs, frame by frame.
 // Ends with negative controls: each defect re-inserted MUST be caught.
 import fs from 'fs'; import path from 'path'; import vm from 'vm';
+import { withApprovedGameplay } from './approved-gameplay.mjs';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { boot, makeStore } from './harness.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 const GAME_HTML = fs.readFileSync(path.join(ROOT, 'public', 'play', 'index.html'), 'utf8');
-let MAIN_HTML = null; try { MAIN_HTML = execFileSync('git', ['show', 'origin/main:public/play/index.html'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) {}
+let MAIN_HTML = null; try { MAIN_HTML = withApprovedGameplay(execFileSync('git', ['show', 'origin/main:public/play/index.html'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch (e) {}   // + owner-approved gameplay changes not yet on main (approved-gameplay.mjs)
 const ORIGIN = 'https://flux.example';
 const scriptsOf = (h) => [...h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 

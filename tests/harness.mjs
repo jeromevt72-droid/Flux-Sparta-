@@ -37,7 +37,7 @@ export function makeStore(init={}){
   });
   return { store, mem };
 }
-export function boot(scripts, { origin, path='/', search='', store, fetchImpl, standalone=true, uuid }){
+export function boot(scripts, { origin, path='/', search='', store, fetchImpl, standalone=true, uuid, hostname }){
   const U = universal();
   const listeners = {};
   const nav = { to:null, opened:[] };
@@ -52,6 +52,7 @@ export function boot(scripts, { origin, path='/', search='', store, fetchImpl, s
   const loc = { origin, pathname:path, search, hash:'', host:origin.replace(/^https?:\/\//,''),
     get href(){ return origin+path; }, set href(v){ nav.to=String(v); },
     assign:(v)=>{ nav.to=String(v); }, replace:(v)=>{ nav.to=String(v); }, reload:()=>{ nav.reload=true; } };
+  if (hostname !== undefined) loc.hostname = hostname;   // SAFE PREVIEW: opt-in only; every other suite keeps location.hostname undefined, as before
   const win = {
     document:doc, location:loc, localStorage:store, sessionStorage:store,
     navigator:{ standalone, onLine:true, platform:'iPhone', userAgent:'iPhone',

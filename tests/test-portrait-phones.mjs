@@ -18,6 +18,7 @@
 //   P9 no new buttons (the rotate screen has none), no new listener (17 addEventListener), text >= 11 px.
 // Ends with negative controls: each defect MUST be caught.
 import fs from 'fs'; import path from 'path'; import vm from 'vm';
+import { withApprovedGameplay } from './approved-gameplay.mjs';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { boot, makeStore } from './harness.mjs';
@@ -27,7 +28,7 @@ const GAME = fs.readFileSync(path.join(ROOT, 'public', 'play', 'index.html'), 'u
 const MANIFEST = fs.readFileSync(path.join(ROOT, 'public', 'manifest.webmanifest'), 'utf8');
 const TWA = fs.readFileSync(path.join(ROOT, 'android', 'twa-manifest.json'), 'utf8');
 const git = (a) => { try { return execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return null; } };
-const MAIN = git(['show', 'origin/main:public/play/index.html']);
+const MAIN = withApprovedGameplay(git(['show', 'origin/main:public/play/index.html']));   // + owner-approved gameplay changes not yet on main (approved-gameplay.mjs)
 const MAIN_TWA = git(['show', 'origin/main:android/twa-manifest.json']);
 const scriptsOf = (h) => [...h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
