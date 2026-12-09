@@ -209,6 +209,13 @@ export default {
       if (path === ASSETLINKS_PATH) return await assetLinks(request, env);   // ANDROID (Google Play): website-ownership file
       if (path.startsWith("/api/")) {
         if (request.method === "OPTIONS") return preflight();
+        // SAFE PREVIEW (owner): a Cloudflare preview of a branch (<version>-flux-sparta-3.<account>.workers.dev)
+        // shares this Worker's LIVE leaderboard, stats and payments. From such an address only reads are
+        // allowed: every upload or other write is refused before it touches any data. fluxsparta.com and
+        // the flux-sparta-3 workers.dev address are not previews and are untouched.
+        if (isPreviewHost(url.hostname) && (request.method !== "GET" || path === "/api/verify-session")) {
+          return withCors(json({ ok: false, error: "preview", message: "Test copy: nothing is saved from a preview address." }, 403));
+        }
         if (request.method !== "GET") lbMemo.delete(env);   // LEADERBOARD MEMO: a write through this isolate shows at once
 
         if (path === "/api/leaderboard" && request.method === "GET") {
@@ -7584,6 +7591,13 @@ const CORS = {
 
 function preflight() {
   return new Response(null, { status: 204, headers: CORS });
+}
+
+// SAFE PREVIEW: true only for a Cloudflare preview address of this Worker (a workers.dev host whose
+// first label is not exactly the Worker's own name). Never true for fluxsparta.com.
+function isPreviewHost(host) {
+  const h = String(host || "").toLowerCase();
+  return /\.workers\.dev$/.test(h) && h.split(".")[0] !== "flux-sparta-3";
 }
 
 function withCors(resp) {
