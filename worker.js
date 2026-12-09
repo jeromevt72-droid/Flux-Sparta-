@@ -209,7 +209,7 @@ export default {
       if (path === ASSETLINKS_PATH) return await assetLinks(request, env);   // ANDROID (Google Play): website-ownership file
       if (path.startsWith("/api/")) {
         if (request.method === "OPTIONS") return preflight();
-        // SAFE PREVIEW (owner): a Cloudflare preview of a branch (<version>-flux-sparta-3.<account>.workers.dev)
+        // Safe preview (owner): a Cloudflare preview of a branch (<version>-flux-sparta-3.<account>.workers.dev)
         // shares this Worker's LIVE leaderboard, stats and payments. From such an address only reads are
         // allowed: every upload or other write is refused before it touches any data. fluxsparta.com and
         // the flux-sparta-3 workers.dev address are not previews and are untouched.
@@ -7593,7 +7593,7 @@ function preflight() {
   return new Response(null, { status: 204, headers: CORS });
 }
 
-// SAFE PREVIEW: true only for a Cloudflare preview address of this Worker (a workers.dev host whose
+// Safe preview: true only for a Cloudflare preview address of this Worker (a workers.dev host whose
 // first label is not exactly the Worker's own name). Never true for fluxsparta.com.
 function isPreviewHost(host) {
   const h = String(host || "").toLowerCase();

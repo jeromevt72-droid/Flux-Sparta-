@@ -3149,7 +3149,7 @@ function fluxMergeStats(item, stats){
   item.stats={ src:stats.src || (item.stats && item.stats.src), events:prev.concat(stats.events).slice(-40), tz:stats.tz!==undefined ? stats.tz : (item.stats && item.stats.tz) };
 }
 function enqueueSubmission(item){
-  if(!item) return;
+  if(!item || FLUX_PREVIEW) return;   // Safe preview: nothing is queued on a preview address
   const q=loadQueue();
   const same=function(x){ return x.playerId===item.playerId && x.difficulty===item.difficulty; };
   const existing=q.find(same);
@@ -3213,6 +3213,7 @@ function scheduleFlush(ms){
   _retryTimer=setTimeout(function(){ _retryTimer=null; flushSubmitQueue(); }, ms);
 }
 function flushSubmitQueue(){
+  if(FLUX_PREVIEW){ updateUploadStatus(); return Promise.resolve(); }   // Safe preview: nothing is sent from a preview address
   // One processor at a time. A request that arrives WHILE it runs (e.g. a run
   // ends during a background retry) sets _flushAgain, so the processor takes
   // one more pass instead of leaving the new score waiting for the next timer.
@@ -3300,7 +3301,6 @@ function fluxAlreadyUploaded(item){
 }
 function submitScore(opts){
   const run=!!(opts && opts.run);
-  if(FLUX_PREVIEW){ fluxStatsTake(); updateUploadStatus(); return Promise.resolve(); }   // SAFE PREVIEW: nothing leaves this phone
   // EVERY RUN COUNTS (owner switch ON): this run's own score goes up, even when it is not a best.
   const every=run && fluxCgOn();
   const item=every ? fluxCgItem(buildSubmission()) : buildSubmission();

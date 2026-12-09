@@ -60,7 +60,7 @@ async function suite(gameHtml, workerSrc, quiet = false) {
   const tick = async () => { for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r)); };
 
   // One page on one address; a finished run; everything it tries to send.
-  const runOn = async (hostname, { named = true } = {}) => {
+  const runOn = async (hostname, { named = true, leftover = false } = {}) => {
     const sent = [], beacons = [];
     const init = { fluxPlayerId: 'sp-1', fluxColorHintSeen: '1', fluxRunsPlayed: '5', fluxDifficulty: 'hard', fluxCountry: 'US', fluxSeason: '1', fluxBestRun_hard: JSON.stringify({ score: 12345, level: 3, difficulty: 'hard' }) };   // this run's best, as the game saves it
     if (named) Object.assign(init, { fluxCallsign: 'TESTER', fluxProfileComplete: '1' });
@@ -73,6 +73,7 @@ async function suite(gameHtml, workerSrc, quiet = false) {
     g.win.navigator.sendBeacon = (u, b) => { beacons.push(String(u)); return true; }; g.win.Blob = Blob;   // the harness has no Blob; the stats beacon needs one
     const run = (c) => vm.runInContext(c, g.ctx);
     if (!named) run("profileComplete=false; callsign='';");
+    if (leftover) { run('saveQueue([Object.assign(buildSubmission(),{attempts:0})]); flushSubmitQueue();'); await tick(); }   // a score already waiting in the queue
     run(`newGame(); playing=true; paused=false; score=12345; fluxTrack('run_end',{st:1});`);
     await tick();
     run('if(typeof uploadOrAskName==="function") uploadOrAskName(); else submitScore({run:true});');
@@ -92,6 +93,8 @@ async function suite(gameHtml, workerSrc, quiet = false) {
       ck('S1 ...a finished run sends no score and no stats (named pilot)', a.sent.length === 0 && a.beacons.length === 0, a.sent.concat(a.beacons).join(', '));
       ck('S1 ...nor for a brand-new unnamed pilot', b.sent.length === 0 && b.beacons.length === 0, b.sent.concat(b.beacons).join(', '));
       ck('S1 ...nothing is queued to upload later', a.queued === 0 && b.queued === 0, a.queued + '/' + b.queued);
+      const c = await runOn(h, { leftover: true });
+      ck('S1 ...a score already waiting in the queue is not sent either', c.sent.length === 0 && c.beacons.length === 0 && c.errors.length === 0, c.sent.concat(c.beacons, c.errors).join(', '));
       ck('S1 ...the status line says TEST COPY · SCORES NOT SAVED', a.status === 'TEST COPY · SCORES NOT SAVED', a.status);
     }
     /* S2 */
@@ -151,7 +154,9 @@ async function control(label, expect, { game = (s) => s, worker = (s) => s } = {
   if (!ok) NC++;
 }
 const rep = (a, b) => (s) => { if (!s.includes(a)) throw new Error('control anchor missing: ' + a.slice(0, 60)); return s.replace(a, b); };
-await control('the game still uploads scores from a preview', 'S1', { game: rep('if(FLUX_PREVIEW){ fluxStatsTake(); updateUploadStatus(); return Promise.resolve(); }', '') });
+await control('the game still uploads scores from a preview (both guards gone)', 'S1', { game: (s) => rep('if(!item || FLUX_PREVIEW) return;', 'if(!item) return;')(rep('if(FLUX_PREVIEW){ updateUploadStatus(); return Promise.resolve(); }', '')(s)) });
+await control('the game still sends a score from a preview (send guard gone)', 'S1', { game: rep('if(FLUX_PREVIEW){ updateUploadStatus(); return Promise.resolve(); }', '') });
+await control('the game still queues a score on a preview (queue guard gone)', 'S1', { game: rep('if(!item || FLUX_PREVIEW) return;', 'if(!item) return;') });
 await control('the game still sends stats from a preview', 'S1', { game: rep('if(FLUX_PREVIEW){ fluxStatsQueue=[]; return; }', '') });
 await control('no TEST COPY line on a preview', 'S1', { game: rep("if(FLUX_PREVIEW) el.textContent='TEST COPY · SCORES NOT SAVED';", '') });
 await control('the game treats the old address as a preview', 'S2', { game: rep("h.split('.')[0]!=='flux-sparta-3'", 'true') });

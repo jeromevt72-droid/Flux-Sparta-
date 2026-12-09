@@ -21,7 +21,7 @@ Object.assign(globalThis,{difficulty,playerId,callsign,country,best,level,
   // RC2.8 queue (D-24): backoff table, cooldown wait and processor state.
   SUBMIT_BACKOFF_MS:[5000,15000,45000,120000,300000,600000],SUBMIT_COOLDOWN_WAIT_MS:11000,
   _flushing:null,_retryTimer:null,_flushAgain:false,lastUploadResult:null,document:{getElementById:()=>null},
-  FLUX_SEASON:1});   // SEASON 1: the page constant the extracted queue functions read
+  FLUX_SEASON:1, FLUX_PREVIEW:false});   // SEASON 1 and safe preview (off): page constants the extracted queue functions read
 globalThis.bestRunKey=()=>'fluxBestRun_'+difficulty;
 for(const f of ['fluxRandomId','bestRun','recordBestRun','loadQueue','saveQueue','buildSubmission','enqueueSubmission','dequeueSubmission','recordSubmitFailure','clearSubmitFailure','submitScore','updateUploadStatus','scheduleFlush'])
   eval('globalThis.'+f+' = '+grabLast(f).replace('function '+f+'(','function ('));
